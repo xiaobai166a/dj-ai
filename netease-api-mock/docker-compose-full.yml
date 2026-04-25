@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  # 网易云音乐 API 模拟服务
+  netease-api:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      FLASK_ENV: production
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # Claudio AI DJ 系统
+  dj-system:
+    build: ../dj-ai
+    ports:
+      - "8000:8000"
+    environment:
+      DEBUG: "False"
+      NETEASE_API_URL: http://netease-api:3000
+      DATABASE_URL: postgresql://claudio:claudio_password@db:5432/claudio
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - db
+      - redis
+      - netease-api
+    volumes:
+      - ../dj-ai:/app
+
+  # PostgreSQL 数据库
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: claudio
+      POSTGRES_USER: claudio
+      POSTGRES_PASSWORD: claudio_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Redis 缓存
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+volumes:
+  postgres_data:
